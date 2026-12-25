@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>CFBundleIdentifier</key><string>local.clipvc</string>
+<key>CFBundleName</key><string>clipvc</string>
+<key>CFBundleDisplayName</key><string>clipvc</string>
+<key>CFBundleExecutable</key><string>clipvc</string>
+<key>CFBundleIconFile</key><string>AppIcon</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<key>CFBundleShortVersionString</key><string>1.6</string>
+<key>CFBundleVersion</key><string>7</string>
+<key>LSMinimumSystemVersion</key><string>15.0</string>
+<key>LSUIElement</key><true/>
+<key>NSAudioCaptureUsageDescription</key><string>clipvc keeps the last 30 seconds of your computer's sound in memory so a hotkey can save it as an MP3.</string>
+<key>NSMicrophoneUsageDescription</key><string>clipvc includes what you say in the clips you save. Sound stays in memory until you press the hotkey.</string>
+</dict></plist>
