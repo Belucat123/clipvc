@@ -86,7 +86,6 @@ The menu bar icon also has the hotkey, microphone, call-only and pause settings.
 - **Clips are silent:** check that clipvc is allowed to record system audio in **System Settings > Privacy & Security**.
 - **Your voice is missing:** click the menu bar icon and look at **Microphone**. Automatic uses your Mac's default mic but skips Bluetooth ones, because using a headset's mic lowers its sound quality.
 - **It says you're not in a call:** if you joined muted, unmute once. Detection waits for Discord to open your mic.
-- **It keeps listening after you leave:** something in Discord, such as a video, is still playing sound.
 - **There's an echo:** your mic is picking up your speakers. Use headphones.
 - **Anything else:** if you used `install.sh`, look in `~/Library/Logs/clipvc.log`.
 

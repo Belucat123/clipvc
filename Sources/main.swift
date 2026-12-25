@@ -82,8 +82,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWindowDelega
 
     @discardableResult
     func checkCall() -> Bool {
-        let d = discordAudio()
-        let changed = call.update(input: d.input, output: d.output, now: ProcessInfo.processInfo.systemUptime)
+        let changed = call.update(discordAudio(), now: ProcessInfo.processInfo.systemUptime)
         if changed { NSLog("discord call %@", call.inCall ? "started" : "ended") }
         return changed
     }
