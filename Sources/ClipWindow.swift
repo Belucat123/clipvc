@@ -44,6 +44,7 @@ final class GrabState: ObservableObject {
 
 struct ClipWindow: View {
     @ObservedObject var lib: Library
+    @ObservedObject var voice: VoiceKeyword
     let hotkey: () -> String
     let saveLast: () -> Void
     @StateObject private var anchor = ShareAnchor()
@@ -73,8 +74,17 @@ struct ClipWindow: View {
             .onChange(of: lib.selected) { _, u in if let u { scroll.scrollTo(u) } }
             .onDeleteCommand { if let c = lib.clip { lib.trash(c) } }
             .safeAreaInset(edge: .bottom) {
-                Button(action: saveLast) { Label("Save Last 30 Seconds", systemImage: "waveform").frame(maxWidth: .infinity) }
-                    .controlSize(.large).padding(12).help("Same as pressing \(hotkey())")
+                VStack(spacing: 8) {
+                    Button(action: saveLast) { Label("Save Last 30 Seconds", systemImage: "waveform").frame(maxWidth: .infinity) }
+                        .help("Same as pressing \(hotkey())")
+                    Button { voice.showSettings = true } label: {
+                        Label(voice.enabled ? "Say “\(voice.phrase)”" : "Voice Keyword Off", systemImage: voice.enabled ? "mic" : "mic.slash")
+                            .lineLimit(1).frame(maxWidth: .infinity)
+                    }
+                    .help("Change the phrase that saves a clip")
+                    .popover(isPresented: $voice.showSettings, arrowEdge: .trailing) { KeywordSettings(voice: voice) }
+                }
+                    .controlSize(.large).padding(12)
                     .background(.background.secondary).overlay(alignment: .top) { Divider() }
             }
             }
@@ -115,7 +125,8 @@ struct ClipWindow: View {
                 Button(action: lib.togglePlay) {
                     Image(systemName: lib.playing ? "pause.fill" : "play.fill").font(.title3).frame(width: 30, height: 22)
                 }
-                .controlSize(.large).keyboardShortcut(.space, modifiers: [])
+                // Off while typing, so phrases and names can contain spaces.
+                .controlSize(.large).keyboardShortcut(voice.showSettings || rename.clip != nil ? nil : KeyboardShortcut(.space, modifiers: []))
                 .help("Play the selected part (Space)").accessibilityLabel(lib.playing ? "Pause" : "Play")
                 Text(clock(lib.playhead)).font(.title3).monospacedDigit().frame(width: 62, alignment: .leading)
                 Spacer()
@@ -212,5 +223,41 @@ struct Waveform: View {
         RoundedRectangle(cornerRadius: 4).fill(Color.accentColor).frame(width: inset, height: h)
             .overlay(Image(systemName: icon).foregroundStyle(.white).font(.system(size: 16, weight: .bold)))
             .pointerStyle(.frameResize(position: .leading))
+    }
+}
+
+struct KeywordSettings: View {
+    @ObservedObject var voice: VoiceKeyword
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Toggle("Save a clip when I say:", isOn: Binding(get: { voice.enabled }, set: voice.setEnabled))
+                .toggleStyle(.switch).font(.headline)
+            HStack {
+                TextField("clip that", text: $voice.draft).textFieldStyle(.roundedBorder).onSubmit(voice.saveDraft)
+                Button("Save", action: voice.saveDraft).disabled(!voice.canSave)
+            }
+            Text("Two or three everyday words work best. A short, common word may save clips by accident.")
+                .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            Divider()
+            HStack(alignment: .firstTextBaseline) {
+                Button(voice.testing ? "Stop" : "Try It") { voice.testing ? voice.stopTest() : voice.startTest() }
+                    .disabled(!VoiceKeyword.usable(voice.draft))
+                result.font(.callout).fixedSize(horizontal: false, vertical: true)
+            }
+            if let p = voice.problem {
+                Label(p, systemImage: "exclamationmark.triangle").font(.callout).fixedSize(horizontal: false, vertical: true)
+            }
+            Text("Your speech is recognised on this Mac and isn't sent anywhere.")
+                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(18).frame(width: 330)
+        .onDisappear { voice.saveDraft(); voice.draft = voice.phrase; voice.stopTest() }
+    }
+    @ViewBuilder private var result: some View {
+        if voice.testPassed { Label("Heard it", systemImage: "checkmark").foregroundStyle(.green) }
+        else if voice.testing {
+            Text(voice.testText.isEmpty ? "Say “\(voice.phrase)” now" : "I heard: \(String(voice.testText.suffix(60)))").foregroundStyle(.secondary)
+        } else { Text("Check that it hears you. No clip is saved.").foregroundStyle(.secondary) }
     }
 }

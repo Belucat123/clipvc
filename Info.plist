@@ -7,10 +7,11 @@
 <key>CFBundleExecutable</key><string>clipvc</string>
 <key>CFBundleIconFile</key><string>AppIcon</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>1.7</string>
-<key>CFBundleVersion</key><string>8</string>
+<key>CFBundleShortVersionString</key><string>1.8</string>
+<key>CFBundleVersion</key><string>9</string>
 <key>LSMinimumSystemVersion</key><string>15.0</string>
 <key>LSUIElement</key><true/>
 <key>NSAudioCaptureUsageDescription</key><string>clipvc keeps the last 30 seconds of your computer's sound in memory so a hotkey can save it as an MP3.</string>
+<key>NSSpeechRecognitionUsageDescription</key><string>clipvc listens for your keyword so you can save a clip by voice. This happens on your Mac and nothing is sent anywhere.</string>
 <key>NSMicrophoneUsageDescription</key><string>clipvc includes what you say in the clips you save. Sound stays in memory until you press the hotkey.</string>
 </dict></plist>

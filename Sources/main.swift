@@ -12,6 +12,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWindowDelega
     var micInUse: Microphone?, micRate = 0.0, micProblem: String?
     var timer: Timer?
     var call = CallWatch()
+    let voice = VoiceKeyword()
     var ticks = 0
     var activity: NSObjectProtocol?
     var onlyInCalls: Bool {
@@ -61,7 +62,14 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWindowDelega
 
         checkCall()
         startCapture()
-        if micOn { askForMicrophone() }
+        voice.onKeyword = { [weak self] in self?.saveClip() }
+        voice.onChange = { [weak self] in
+            guard let self else { return }
+            syncMic()
+            if !listening, !voice.testing { forget() }   // a tryout leaves nothing behind
+        }
+        if micOn { askForMicrophone(); if voice.enabled { voice.ask() } }
+        syncMic()
         // Keeps App Nap from slowing the timer down; the Mac can still sleep.
         activity = ProcessInfo.processInfo.beginActivity(options: .userInitiatedAllowingIdleSystemSleep, reason: "Following Discord calls")
         timer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in self?.tick() }
@@ -122,7 +130,11 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWindowDelega
 
     /// Makes the running mic match the settings; does nothing when it already does.
     func syncMic() {
-        guard micOn, listening else { stopMic(); micProblem = nil; return }
+        updateMic()
+        voice.sync(micRunning: mic != nil, micOn: micOn)
+    }
+    private func updateMic() {
+        guard micOn, listening || voice.testing else { stopMic(); micProblem = nil; return }
         guard AVCaptureDevice.authorizationStatus(for: .audio) == .authorized else {
             stopMic(); micProblem = "not allowed yet"; return
         }
@@ -131,7 +143,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWindowDelega
         if mic != nil, micInUse?.id == want.id, micRate == rate { return }
         stopMic()
         do {
-            mic = try DeviceReader(device: want.id, rate: rate, ring: micRing, mono: true)
+            mic = try DeviceReader(device: want.id, rate: rate, ring: micRing, mono: true) { [voice] p, n in voice.hear(p, n) }
             micInUse = want; micRate = rate; micProblem = nil
             NSLog("microphone: %@, %.0f Hz", want.name, rate)
         } catch {
@@ -200,11 +212,11 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWindowDelega
 
     func applicationShouldHandleReopen(_ a: NSApplication, hasVisibleWindows: Bool) -> Bool { showWindow(); return false }
     func applicationShouldTerminateAfterLastWindowClosed(_ a: NSApplication) -> Bool { false }
-    func windowWillClose(_ n: Notification) { library.stop() }
+    func windowWillClose(_ n: Notification) { library.stop(); voice.stopTest() }
 
     @objc func showWindow() {
         if window == nil {
-            let root = ClipWindow(lib: library, hotkey: { [unowned self] in combo.label }, saveLast: { [unowned self] in saveClip() })
+            let root = ClipWindow(lib: library, voice: voice, hotkey: { [unowned self] in combo.label }, saveLast: { [unowned self] in saveClip() })
             let w = NSWindow(contentViewController: NSHostingController(rootView: root))
             w.title = "clipvc"; w.isReleasedWhenClosed = false; w.delegate = self
             w.styleMask = [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView]
@@ -218,6 +230,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWindowDelega
         NSApp.activate(ignoringOtherApps: true)
         window?.makeKeyAndOrderFront(nil)
     }
+    @objc func showKeyword() { showWindow(); DispatchQueue.main.async { self.voice.showSettings = true } }
     /// Never shown for a menu bar app, but it provides ⌘W and text editing keys.
     func buildMainMenu() {
         let main = NSMenu()
@@ -255,6 +268,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWindowDelega
         add("Save Last 30 Seconds  (\(combo.label))", #selector(saveFromMenu))
         add("Open Clips Folder", #selector(openFolder))
         menu.addItem(.separator())
+        add(voice.enabled ? "Voice Keyword: “\(voice.phrase)”…" : "Voice Keyword: Off…", #selector(showKeyword))
         add("Change Hotkey…", #selector(changeHotkey))
         add("Microphone: " + (micOn ? micInUse?.name ?? micProblem ?? "starting" : "Off"), nil)
         menu.items.last?.submenu = microphoneMenu()

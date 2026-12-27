@@ -29,7 +29,8 @@ final class DeviceReader {
     private var proc: AudioDeviceIOProcID?
     private let queue = DispatchQueue(label: "clipvc.io", qos: .userInteractive)
 
-    init(device: AudioObjectID, rate: Double, ring: Ring, mono: Bool = false) throws {
+    init(device: AudioObjectID, rate: Double, ring: Ring, mono: Bool = false,
+         tee: ((UnsafePointer<Float>, Int) -> Void)? = nil) throws {
         self.device = device
         let inFmt = AVAudioFormat(standardFormatWithSampleRate: rate, channels: 2)!
         let outFmt = AVAudioFormat(standardFormatWithSampleRate: kRate, channels: 2)!
@@ -57,7 +58,7 @@ final class DeviceReader {
 
             let ts = inTime.pointee.mFlags.contains(.hostTimeValid) ? inTime.pointee.mHostTime : inNow.pointee.mHostTime
             let at = samples(hostTime: ts)
-            guard let converter else { ring.write(sl, sr, count: frames, at: at); return }
+            guard let converter else { ring.write(sl, sr, count: frames, at: at); tee?(sl, frames); return }
             let room = AVAudioFrameCount(Double(frames) * kRate / rate) + 64
             guard let dst = AVAudioPCMBuffer(pcmFormat: outFmt, frameCapacity: room) else { return }
             var given = false
@@ -66,6 +67,7 @@ final class DeviceReader {
                 given = true; status.pointee = .haveData; return src
             }
             ring.write(dst.floatChannelData![0], dst.floatChannelData![1], count: Int(dst.frameLength), at: at)
+            tee?(dst.floatChannelData![0], Int(dst.frameLength))
         }, "Creating the audio reader")
         do { try check(AudioDeviceStart(device, proc), "Starting audio capture") }
         catch { stop(); throw error }
